@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPU 云平台综合评级 — Lambda 替代方案对比</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-deep:#080c14;
+  --bg-card:#0f1623;
+  --bg-row:#141c2b;
+  --bg-hover:#1a2538;
+  --bg-expand:#111927;
+  --border:#1e2d44;
+  --text-primary:#e8edf5;
+  --text-secondary:#8899b0;
+  --text-dim:#556680;
+  --accent-cyan:#00e5ff;
+  --accent-green:#00e676;
+  --accent-yellow:#ffd740;
+  --accent-orange:#ff9100;
+  --accent-red:#ff5252;
+  --accent-blue:#448aff;
+  --accent-purple:#b388ff;
+  --tier-a-bg:rgba(0,230,118,.08);
+  --tier-a-border:rgba(0,230,118,.3);
+  --tier-a-text:#00e676;
+  --tier-am-bg:rgba(0,230,118,.05);
+  --tier-am-border:rgba(0,230,118,.2);
+  --tier-am-text:#69f0ae;
+  --tier-bp-bg:rgba(255,215,64,.06);
+  --tier-bp-border:rgba(255,215,64,.25);
+  --tier-bp-text:#ffd740;
+  --tier-b-bg:rgba(255,145,0,.06);
+  --tier-b-border:rgba(255,145,0,.25);
+  --tier-b-text:#ff9100;
+}
+html{font-size:16px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  font-family:'Noto Sans SC','Outfit',sans-serif;
+  background:var(--bg-deep);
+  color:var(--text-primary);
+  min-height:100vh;
+  line-height:1.6;
+}
+/* Noise texture overlay */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.container{max-width:1200px;margin:0 auto;padding:40px 20px;position:relative;z-index:1}
+
+/* Header */
+.header{margin-bottom:40px;text-align:center}
+.header h1{
+  font-family:'Outfit',sans-serif;
+  font-size:clamp(1.8rem,4vw,2.6rem);
+  font-weight:800;
+  letter-spacing:-0.03em;
+  background:linear-gradient(135deg,#e8edf5 0%,var(--accent-cyan) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:8px;
+}
+.header .subtitle{
+  font-size:.85rem;color:var(--text-secondary);
+  font-weight:400;letter-spacing:.02em;
+}
+.header .subtitle span{
+  display:inline-block;
+  padding:2px 8px;margin:0 2px;
+  background:rgba(0,229,255,.06);
+  border:1px solid rgba(0,229,255,.15);
+  border-radius:4px;
+  color:var(--accent-cyan);font-size:.75rem;
+  font-family:'JetBrains Mono',monospace;
+}
+
+/* Sort bar */
+.sort-bar{
+  display:flex;align-items:center;gap:8px;
+  margin-bottom:20px;flex-wrap:wrap;
+  justify-content:center;
+}
+.sort-bar .label{font-size:.75rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.sort-btn{
+  padding:5px 14px;border-radius:6px;
+  border:1px solid var(--border);
+  background:transparent;color:var(--text-secondary);
+  font-size:.75rem;cursor:pointer;
+  font-family:'Noto Sans SC','Outfit',sans-serif;
+  transition:all .2s;
+}
+.sort-btn:hover{border-color:var(--accent-cyan);color:var(--accent-cyan)}
+.sort-btn.active{
+  background:rgba(0,229,255,.08);
+  border-color:var(--accent-cyan);
+  color:var(--accent-cyan);
+  box-shadow:0 0 12px rgba(0,229,255,.1);
+}
+
+/* Table wrapper */
+.table-wrap{
+  overflow-x:auto;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:var(--bg-card);
+  box-shadow:0 4px 40px rgba(0,0,0,.3),0 0 80px rgba(0,229,255,.02);
+}
+table{width:100%;border-collapse:collapse;min-width:900px}
+thead th{
+  padding:14px 12px;
+  font-size:.7rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.08em;
+  color:var(--text-dim);
+  text-align:center;
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;
+  background:var(--bg-card);
+  white-space:nowrap;
+}
+thead th:first-child{text-align:left;padding-left:20px}
+thead th:nth-child(3),thead th:nth-child(4){text-align:left}
+
+/* Rows */
+tbody tr.data-row{
+  cursor:pointer;
+  transition:background .15s;
+  border-bottom:1px solid rgba(30,45,68,.4);
+}
+tbody tr.data-row:hover{background:var(--bg-hover)}
+tbody tr.data-row.expanded{background:var(--bg-row)}
+
+td{padding:12px;text-align:center;vertical-align:middle;font-size:.82rem}
+td:first-child{
+  text-align:left;padding-left:20px;
+  font-weight:600;font-size:.88rem;
+  position:relative;
+}
+td:first-child .name-wrap{
+  display:flex;align-items:center;gap:10px;
+}
+td:first-child .indicator{
+  width:3px;height:24px;border-radius:2px;flex-shrink:0;
+}
+td:nth-child(3),td:nth-child(4){
+  text-align:left;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.78rem;
+  color:var(--accent-cyan);
+}
+
+/* Tier badge */
+.tier-badge{
+  display:inline-block;
+  padding:2px 10px;border-radius:5px;
+  font-size:.75rem;font-weight:700;
+  font-family:'Outfit',sans-serif;
+  letter-spacing:.02em;
+}
+.tier-A{background:var(--tier-a-bg);border:1px solid var(--tier-a-border);color:var(--tier-a-text)}
+.tier-A-{background:var(--tier-am-bg);border:1px solid var(--tier-am-border);color:var(--tier-am-text)}
+.tier-Bp{background:var(--tier-bp-bg);border:1px solid var(--tier-bp-border);color:var(--tier-bp-text)}
+.tier-B{background:var(--tier-b-bg);border:1px solid var(--tier-b-border);color:var(--tier-b-text)}
+
+/* Score bar */
+.score-cell{display:flex;align-items:center;justify-content:center;gap:6px}
+.bar-track{width:52px;height:6px;background:#1a2538;border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .4s cubic-bezier(.4,0,.2,1)}
+.score-num{font-size:.7rem;color:var(--text-dim);font-family:'JetBrains Mono',monospace;min-width:14px;text-align:left}
+
+/* Expand row */
+tr.detail-row{display:none}
+tr.detail-row.show{display:table-row}
+tr.detail-row td{
+  padding:0 20px 16px 20px;
+  background:var(--bg-expand);
+  border-bottom:1px solid var(--border);
+}
+.detail-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px 32px;
+  font-size:.8rem;
+  padding-top:8px;
+  animation:slideDown .25s ease;
+}
+@keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.detail-grid .item{display:flex;gap:6px}
+.detail-grid .tag{font-weight:600;white-space:nowrap;flex-shrink:0}
+.detail-grid .tag.pro{color:var(--accent-green)}
+.detail-grid .tag.con{color:var(--accent-red)}
+.detail-grid .tag.use{color:var(--accent-blue)}
+.detail-grid .tag.info{color:var(--accent-purple)}
+.detail-grid .val{color:var(--text-secondary)}
+
+/* Recommendation card */
+.rec-card{
+  margin-top:28px;
+  padding:24px 28px;
+  border-radius:12px;
+  background:linear-gradient(135deg,rgba(0,229,255,.04) 0%,rgba(179,136,255,.04) 100%);
+  border:1px solid var(--border);
+  position:relative;overflow:hidden;
+}
+.rec-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent-cyan),transparent);
+}
+.rec-card h3{
+  font-family:'Outfit',sans-serif;
+  font-size:1rem;font-weight:700;
+  color:var(--accent-cyan);
+  margin-bottom:14px;
+  letter-spacing:-.01em;
+}
+.rec-card p{font-size:.82rem;color:var(--text-secondary);margin-bottom:8px;line-height:1.7}
+.rec-card p:last-child{margin-bottom:0}
+.rec-card strong{font-weight:600}
+.rec-card .g{color:var(--accent-green)}
+.rec-card .y{color:var(--accent-yellow)}
+.rec-card .o{color:var(--accent-orange)}
+
+/* Footer */
+.footer{
+  text-align:center;margin-top:20px;
+  font-size:.7rem;color:var(--text-dim);
+  letter-spacing:.02em;
+}
+.footer a{color:var(--accent-cyan);text-decoration:none}
+.footer a:hover{text-decoration:underline}
+
+/* Mobile */
+@media(max-width:640px){
+  .container{padding:20px 10px}
+  .detail-grid{grid-template-columns:1fr;gap:6px}
+  .rec-card{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>GPU 云平台综合评级</h1>
+    <p class="subtitle">
+      <span>8</span> 个 Lambda 替代平台 ·
+      <span>6</span> 维评分 ·
+      价格 / 库存 / 易用性 / 稳定性 / GPU种类 / 国内访问
+    </p>
+  </div>
+
+  <div class="sort-bar">
+    <span class="label">排序</span>
+    <button class="sort-btn active" data-sort="tier">综合评级</button>
+    <button class="sort-btn" data-sort="pricing">价格最优</button>
+    <button class="sort-btn" data-sort="availability">库存最足</button>
+    <button class="sort-btn" data-sort="easeOfUse">最易上手</button>
+    <button class="sort-btn" data-sort="stability">最稳定</button>
+    <button class="sort-btn" data-sort="gpuVariety">GPU最多</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>平台</th>
+          <th>评级</th>
+          <th>H100/hr</th>
+          <th>A100/hr</th>
+          <th>价格</th>
+          <th>库存</th>
+          <th>易用性</th>
+          <th>稳定性</th>
+          <th>GPU种类</th>
+          <th>国内访问</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="rec-card">
+    <h3>💡 推荐方案</h3>
+    <p><strong class="g">首选 RunPod</strong> — 综合最优，库存充足，价格低，30秒部署，Docker 原生，社区活跃。H100 $2.69/hr，A100 $1.19/hr 按秒计费。</p>
+    <p><strong class="y">预算紧选 Thunder Compute</strong> — A100 仅 $0.78/hr，H100 $1.38/hr，VS Code 一键集成，持久存储，适合跑研究实验。</p>
+    <p><strong class="o">捡漏选 Vast.ai</strong> — 全网最便宜，A100 低至 $0.50/hr，P2P 竞价。适合能容忍中断的短期任务。</p>
+  </div>
+
+  <div class="footer">
+    点击任意行展开详情 · 价格为 2026 年 3 月数据，实际价格可能浮动<br>
+    Built with ☕ · <a href="https://github.com" target="_blank">GitHub</a>
+  </div>
+</div>
+
+<script>
+const providers = [
+  {
+    name:"RunPod", tier:"A", tierOrder:0,
+    h100:"$2.69", a100:"$1.19",
+    pricing:9, availability:9, easeOfUse:9, stability:8, gpuVariety:9, chinaAccess:7,
+    pro:"社区云超便宜，Serverless 支持好，30秒部署，Docker 原生，31 个全球区域",
+    con:"社区云稳定性略逊于 Secure Cloud，高端 GPU 偶尔缺货",
+    use:"性价比之王，适合研究训练和推理部署",
+    billing:"按秒计费",
+    regions:"30+ 区域",
+    url:"https://www.runpod.io"
+  },
+  {
+    name:"Vast.ai", tier:"B+", tierOrder:2,
+    h100:"$1.49~1.87", a100:"$0.50~1.00",
+    pricing:10, availability:7, easeOfUse:5, stability:4, gpuVariety:10, chinaAccess:6,
+    pro:"P2P 竞价模式，价格全网最低，GPU 种类最多（含消费级），10000+ GPU",
+    con:"稳定性差，实例可能随时中断，需要自己排查硬件/网络问题",
+    use:"预算极紧，跑实验不怕中断，适合短期任务",
+    billing:"按秒 / 竞价",
+    regions:"全球分散（P2P）",
+    url:"https://vast.ai"
+  },
+  {
+    name:"Thunder Compute", tier:"A-", tierOrder:1,
+    h100:"$1.38", a100:"$0.78",
+    pricing:10, availability:7, easeOfUse:8, stability:8, gpuVariety:5, chinaAccess:6,
+    pro:"A100 $0.78/hr 全网最低级别，VS Code 一键集成，持久存储，快照恢复",
+    con:"GPU 种类少（主要 A100/H100），平台较新规模小",
+    use:"预算敏感的训练任务，开发者友好的工作流",
+    billing:"按秒计费",
+    regions:"有限（数据中心级）",
+    url:"https://www.thundercompute.com"
+  },
+  {
+    name:"TensorDock", tier:"B+", tierOrder:2,
+    h100:"$2.25", a100:"$0.75~1.50",
+    pricing:8, availability:8, easeOfUse:5, stability:6, gpuVariety:10, chinaAccess:7,
+    pro:"44 种 GPU，100+ 地点，20+ 国家，无配额限制，99.99% SLA",
+    con:"Marketplace 模式混乱，需手动配 SSH/环境，Spot 价格波动大",
+    use:"需要特定 GPU 型号或特定地理区域",
+    billing:"按秒计费",
+    regions:"100+ 地点（20 国）",
+    url:"https://www.tensordock.com"
+  },
+  {
+    name:"Paperspace", tier:"B+", tierOrder:2,
+    h100:"$5.95", a100:"$2.50+",
+    pricing:5, availability:7, easeOfUse:10, stability:9, gpuVariety:7, chinaAccess:7,
+    pro:"UI 最好用，Gradient 平台直接跑 Notebook，DigitalOcean 旗下，模板丰富",
+    con:"价格偏高，高端 GPU 需 Growth 订阅（$39/月）",
+    use:"新手友好，快速实验原型，教学场景",
+    billing:"按小时",
+    regions:"多个数据中心",
+    url:"https://www.paperspace.com"
+  },
+  {
+    name:"CoreWeave", tier:"A", tierOrder:0,
+    h100:"$6.16", a100:"$2.06+",
+    pricing:4, availability:8, easeOfUse:5, stability:10, gpuVariety:7, chinaAccess:5,
+    pro:"企业级 InfiniBand 低延迟网络，K8s 原生编排，分布式训练最强",
+    con:"价格高，需要 Kubernetes 经验，主要面向企业客户",
+    use:"大规模分布式训练，企业级 AI 基础设施",
+    billing:"按小时 / 长期合约",
+    regions:"美国多个数据中心",
+    url:"https://www.coreweave.com"
+  },
+  {
+    name:"Lambda Labs", tier:"B", tierOrder:3,
+    h100:"$2.99", a100:"$1.29",
+    pricing:7, availability:3, easeOfUse:8, stability:9, gpuVariety:5, chinaAccess:6,
+    pro:"预装 Lambda Stack（PyTorch/TF/CUDA），简单易用，AI 研究圈口碑极好",
+    con:"经常缺货，GPU 种类少，区域有限",
+    use:"如果能抢到的话…非常适合研究者",
+    billing:"按小时",
+    regions:"美国",
+    url:"https://lambdalabs.com"
+  },
+  {
+    name:"Hyperstack", tier:"A-", tierOrder:1,
+    h100:"$2.00~2.49", a100:"$1.50+",
+    pricing:8, availability:8, easeOfUse:7, stability:8, gpuVariety:8, chinaAccess:5,
+    pro:"NVLink 支持，VM 休眠节省成本，350Gbps 高速网络，AI Studio 工作台",
+    con:"相对较新，社区和文档较少",
+    use:"需要高性能网络互联的训练任务",
+    billing:"按需付费",
+    regions:"多个区域",
+    url:"https://www.hyperstack.cloud"
+  }
+];
+
+const scoreColor = s => s >= 8 ? '#00e676' : s >= 6 ? '#ffd740' : s >= 4 ? '#ff9100' : '#ff5252';
+const tierClass = t => t === 'A' ? 'tier-A' : t === 'A-' ? 'tier-A-' : t === 'B+' ? 'tier-Bp' : 'tier-B';
+const indicatorColor = t => t === 'A' ? '#00e676' : t === 'A-' ? '#69f0ae' : t === 'B+' ? '#ffd740' : '#ff9100';
+
+function renderScore(score) {
+  return `<div class="score-cell">
+    <div class="bar-track"><div class="bar-fill" style="width:${score*10}%;background:${scoreColor(score)}"></div></div>
+    <span class="score-num">${score}</span>
+  </div>`;
+}
+
+const dims = ['pricing','availability','easeOfUse','stability','gpuVariety','chinaAccess'];
+
+let currentSort = 'tier';
+let expandedRow = null;
+
+function sortProviders(key) {
+  const copy = [...providers];
+  if (key === 'tier') {
+    copy.sort((a,b) => a.tierOrder - b.tierOrder);
+  } else {
+    copy.sort((a,b) => b[key] - a[key]);
+  }
+  return copy;
+}
+
+function render() {
+  const sorted = sortProviders(currentSort);
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+
+  sorted.forEach((p, i) => {
+    // Data row
+    const tr = document.createElement('tr');
+    tr.className = 'data-row' + (expandedRow === p.name ? ' expanded' : '');
+    tr.dataset.name = p.name;
+    tr.style.animationDelay = `${i * 30}ms`;
+
+    tr.innerHTML = `
+      <td>
+        <div class="name-wrap">
+          <div class="indicator" style="background:${indicatorColor(p.tier)}"></div>
+          <a href="${p.url}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"
+             onclick="event.stopPropagation()">${p.name}</a>
+        </div>
+      </td>
+      <td><span class="tier-badge ${tierClass(p.tier)}">${p.tier}</span></td>
+      <td>${p.h100}</td>
+      <td>${p.a100}</td>
+      ${dims.map(d => `<td>${renderScore(p[d])}</td>`).join('')}
+    `;
+
+    tr.addEventListener('click', () => {
+      expandedRow = expandedRow === p.name ? null : p.name;
+      render();
+    });
+
+    tbody.appendChild(tr);
+
+    // Detail row
+    const detail = document.createElement('tr');
+    detail.className = 'detail-row' + (expandedRow === p.name ? ' show' : '');
+    detail.innerHTML = `<td colspan="10">
+      <div class="detail-grid">
+        <div class="item"><span class="tag pro">✓ 优势</span><span class="val">${p.pro}</span></div>
+        <div class="item"><span class="tag con">✗ 劣势</span><span class="val">${p.con}</span></div>
+        <div class="item"><span class="tag use">◎ 适合</span><span class="val">${p.use}</span></div>
+        <div class="item"><span class="tag info">⏱ 计费</span><span class="val">${p.billing} &nbsp;·&nbsp; 🌐 ${p.regions}</span></div>
+      </div>
+    </td>`;
+    tbody.appendChild(detail);
+  });
+}
+
+// Sort buttons
+document.querySelectorAll('.sort-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentSort = btn.dataset.sort;
+    expandedRow = null;
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
